@@ -1,124 +1,42 @@
-# Lab M8.06 - Secrets Management with Vault (Alternative)
+# AWS Compliance Lab
 
-**Repository:** [https://github.com/cloud-engineering-bootcamp/ce-lab-secrets-management-vault](https://github.com/cloud-engineering-bootcamp/ce-lab-secrets-management-vault)
+This lab covers compliance framework selection, CIS control mapping, and gap analysis remediation for AWS environments.
 
-**Activity Type:** Individual  
-**Estimated Time:** 60 minutes
+## Contents
 
-## Learning Objectives
+| File | Description |
+|---|---|
+| [framework-recommendations.md](framework-recommendations.md) | Framework selection for 3 company scenarios (HealthTech, B2B SaaS, Fintech) |
+| [cis-control-mapping.md](cis-control-mapping.md) | CIS AWS Foundations Benchmark control mapping for a 2-tier AWS architecture |
+| [gap-analysis.md](gap-analysis.md) | Compliance gap analysis and remediation roadmap based on a Security Hub CIS scan |
 
-- [ ] Install and configure HashiCorp Vault
-- [ ] Store and retrieve secrets from Vault
-- [ ] Use dynamic database credentials
-- [ ] Compare Vault vs AWS Secrets Manager
+## Lab Overview
 
-## Prerequisites
+### Part 1 — Framework Recommendations
+Analyzed 3 startup scenarios and recommended appropriate compliance frameworks based on industry, customer type, geography, and maturity stage:
+- **Medisync** (HealthTech): HIPAA + SOC 2 + HITRUST CSF
+- **Flowdock** (B2B SaaS, EU expansion): SOC 2 + ISO 27001 + GDPR
+- **Spendwise** (Fintech, early-stage): CIS Benchmarks + NIST CSF + SOC 2 Type I + PCI DSS
 
-- [ ] Docker installed locally
-- [ ] PostgreSQL database (local or RDS)
-- [ ] Completed Module 8 Lesson 5
+### Part 2 — CIS Control Mapping
+Mapped 11 CIS AWS Foundations Benchmark controls to a 2-tier architecture (ALB → EC2 → RDS) with supporting IAM, S3, and CloudTrail services. Each control includes current compliance status and specific remediation commands.
 
-## Task
+### Part 3 — Gap Analysis
+Analyzed a fictional Security Hub scan result (score: 52/100, 7 failures) and produced a prioritized remediation roadmap. Fixing the 3 critical controls projects the score to approximately 77/100; fixing all 7 failures achieves 100/100 on the scanned control set.
 
-Deploy Vault in Docker, configure database secret engine, generate dynamic credentials, and compare with AWS Secrets Manager.
+## Architecture
 
-## Step-by-Step Instructions
-
-### Step 1: Run Vault in Docker
-
-```bash
-docker run --cap-add=IPC_LOCK -d --name=vault \
-  -p 8200:8200 \
-  -e 'VAULT_DEV_ROOT_TOKEN_ID=myroot' \
-  vault:latest
-
-# Access Vault
-export VAULT_ADDR='http://127.0.0.1:8200'
-export VAULT_TOKEN='myroot'
 ```
+Internet
+    │
+    ▼
+ALB (public subnet)
+    │
+    ▼
+EC2 - Node.js API (private subnet)
+    │
+    ▼
+RDS PostgreSQL (private subnet)
 
-### Step 2: Store Static Secret
-
-```bash
-# Enable KV engine
-vault secrets enable -path=secret kv-v2
-
-# Store database credentials
-vault kv put secret/prod/db \
-  username=dbadmin \
-  password=SecretPassword123!
-
-# Retrieve secret
-vault kv get secret/prod/db
+Supporting: IAM · S3 (logs) · CloudTrail
 ```
-
-### Step 3: Configure Dynamic Database Credentials
-
-```bash
-# Enable database engine
-vault secrets enable database
-
-# Configure PostgreSQL connection
-vault write database/config/postgresql \
-  plugin_name=postgresql-database-plugin \
-  connection_url="postgresql://{{username}}:{{password}}@postgres:5432/mydb" \
-  allowed_roles="readonly" \
-  username="vault" \
-  password="vault-password"
-
-# Create role
-vault write database/roles/readonly \
-  db_name=postgresql \
-  creation_statements="CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}'; GRANT SELECT ON ALL TABLES IN SCHEMA public TO \"{{name}}\";" \
-  default_ttl="1h" \
-  max_ttl="24h"
-
-# Generate credentials
-vault read database/creds/readonly
-```
-
-**Output:**
-```
-Key                Value
----                -----
-username           v-root-readonly-abc123
-password           A1b2C3d4E5f6
-lease_duration     1h
-```
-
-### Step 4: Comparison Table
-
-Create `comparison.md`:
-
-```markdown
-# Secrets Manager vs Vault Comparison
-
-| Feature | AWS Secrets Manager | HashiCorp Vault |
-|---------|---------------------|-----------------|
-| **Cost** | $0.40/secret/month | Free (self-hosted) |
-| **Automatic Rotation** | ✅ RDS, Redshift | ✅ Dynamic secrets |
-| **Dynamic Secrets** | ❌ | ✅ |
-| **Multi-Cloud** | AWS only | ✅ AWS, Azure, GCP |
-| **Encryption** | AWS KMS | Built-in |
-| **Audit Logging** | CloudTrail | Built-in audit log |
-| **Management** | Fully managed | Self-managed |
-
-## Recommendation
-- **AWS Secrets Manager:** For AWS-only workloads, RDS rotation
-- **Vault:** For multi-cloud, dynamic secrets, advanced use cases
-```
-
-## Submission
-
-- Screenshots of Vault UI showing secrets
-- Dynamic credentials generated from Vault
-- `comparison.md` with analysis
-
-## Verification Checklist
-
-- [ ] Vault deployed and accessible
-- [ ] Static secret stored and retrieved
-- [ ] Dynamic database credentials generated
-- [ ] Comparison table completed
-
-**Good luck! 🔒**
